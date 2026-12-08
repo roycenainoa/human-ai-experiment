@@ -6,27 +6,38 @@
 
 ## Claude Code prompts
 
-### Prompt 0.1 (REQUIREMENTS.md)
+### Prompt 0.1 (requirements)
 Read docs/spec.md. Turn it into REQUIREMENTS.md: a short table of functional (FR-01...) and non-functional (NFR-01...) requirements, one line each, using only what the spec asks for. Don't write any code.
 
 Result: created REQUIREMENTS.md (FR-01 to FR-11, NFR-01 to NFR-09).
 
-## Prompt 0.2 Creating Plan
+### Prompt 0.2 (plan)
 Plan the app from REQUIREMENTS.md, no code yet: files, data model, endpoints, WebSocket messages, and the session states from waiting room to results. For tie-breaking, round feedback, AI behavior and disconnects, suggest one option each with a short reason. Keep it small. Stack: FastAPI, React (JS), Postgres, docker compose.
 
-## Prompt 0.3 Revising Plan
+### Prompt 0.3 (plan correction + CLAUDE.md, DECISIONS.md)
 In your plan, the AI players are added right away. So when a human enters a waiting room with two AIs, the game starts instantly. That makes the 1-human condition always start instantly, which is a hint that the others are AI and defeats the purpose of the blind test. Please add a random join delay for each AI player. Also, the waiting room shouldn't show how many humans are needed, since that also gives away the condition. Show joined out of 3 players instead.
 
 Also, please create CLAUDE.md and DECISIONS.md. CLAUDE.md should have the stack, the file layout from your plan, and these rules: keep it simple, ask me before adding any dependency, and never send whether a player is human or AI to the client. DECISIONS.md should list the decisions from your plan (tie-breaking, round feedback, AI behavior, disconnects, and this join delay), each with a short reason. Don't write any app code yet.
 
-## Prompt 0.4 Correction
-I already fixed FR-08 myself, so don't change REQUIREMENTS.md
+### Prompt 0.4 (approval)
+Approved. I already fixed FR-08 myself, so don't change REQUIREMENTS.md.
 
-## Prompt 1.1 Scalffolding
+### Prompt 1.1 (scaffold)
 Take a look at CLAUDE.md for the file layout and stack. Then set up the backend with FastAPI, the frontend with React, and Postgres in docker compose. For now it's only a health check: the backend has to answer at /api/health, and the frontend shows a page that calls it and displays the result. No game logic yet. Afterwards, tell me how to run it.
 
-### Prompt 1.11
-Claude Code asked before adding dependencies (CLAUDE.md rule). My answer: "Yes, add these" (fastapi, uvicorn, react, react-dom, vite only; DB driver deferred to WP3).
+### Prompt 1.1a (dependency approval)
+Claude Code asked before adding dependencies (CLAUDE.md rule). 
+- My answer: "Yes, add these" (fastapi, uvicorn, react, react-dom, vite only; DB driver deferred to WP3).
 
-## Prompt 1.2 Fixes to 
+### Prompt 1.2 (.gitignore fix)
 Yes, rewrite .gitignore as UTF-8 and include docs/spec.md, node_modules/, dist/, .venv/, __pycache__/ and .env.
+
+## Prompt 2.1
+Write pytest tests for loading and validating config.yml. Only tests, no implementation yet. The tests should check that the config loads the rounds, chat time, vote time and participants, and that all 3 conditions are valid: 3 humans, 2 humans plus 1 AI, and 1 human plus 2 AI. Invalid configs should be rejected: not exactly 3 participants, an unknown type (something other than human or ai), or 0 humans. The tests should fail for now since nothing is implemented yet.
+
+### Prompt 2.1a (dependency choice)
+Claude asked where to put pytest (CLAUDE.md rule). 
+- My answer: backend/requirements.txt, not a separate dev file, so tests run inside Docker with one command.
+
+### Prompt 2.1b (dependency choice)
+Claude asked to add a pyyaml as a dependency next to 
