@@ -39,5 +39,8 @@ Write pytest tests for loading and validating config.yml. Only tests, no impleme
 Claude asked where to put pytest (CLAUDE.md rule). 
 - My answer: backend/requirements.txt, not a separate dev file, so tests run inside Docker with one command.
 
-### Prompt 2.1b (dependency choice)
-Claude asked to add a pyyaml as a dependency next to 
+### Prompt 2.2 (Implementing tests)
+good, add pyyaml and implement app/config.py so the tests pass, without changing the tests. Add a real config.yml in the project root, set to 2 humans plus 1 AI, and make sure the backend in docker compose can read it. Then run the tests and show me the results.
+
+### Prompt 2.3 (Test troubleshooting)
+I ran the tests in Docker and pytest collected 0 tests. It's because the backend Dockerfile only copies app/ and not tests/. Fix it so `docker compose exec backend python -m pytest` runs the tests. Only change the backend Dockerfile, nothing else.

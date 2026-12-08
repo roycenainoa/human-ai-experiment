@@ -1,0 +1,13 @@
+# Experiment settings. Restart the backend after editing:
+#   docker compose restart backend
+
+rounds: 2          # discussion rounds, each followed by a vote
+chat_seconds: 60   # length of each discussion round
+vote_seconds: 20   # time to vote after each round
+
+# Exactly 3 entries, each "human" or "ai", at least one "human".
+# Conditions:
+#   [human, human, human]  3 humans
+#   [human, human, ai]     2 humans + 1 AI
+#   [human, ai, ai]        1 human + 2 AI
+participants: [human, human, ai]

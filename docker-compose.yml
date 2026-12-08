@@ -18,6 +18,9 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+asyncpg://experiment:experiment@db:5432/experiment
+      CONFIG_PATH: /app/config.yml
+    volumes:
+      - ./config.yml:/app/config.yml:ro
     depends_on:
       db:
         condition: service_healthy
