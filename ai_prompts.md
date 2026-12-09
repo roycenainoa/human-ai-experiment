@@ -42,5 +42,13 @@ Claude asked where to put pytest (CLAUDE.md rule).
 ### Prompt 2.2 (Implementing tests)
 good, add pyyaml and implement app/config.py so the tests pass, without changing the tests. Add a real config.yml in the project root, set to 2 humans plus 1 AI, and make sure the backend in docker compose can read it. Then run the tests and show me the results.
 
-### Prompt 2.3 (Test troubleshooting)
+### Prompt 2.3 (Test adjustment for Docker)
 I ran the tests in Docker and pytest collected 0 tests. It's because the backend Dockerfile only copies app/ and not tests/. Fix it so `docker compose exec backend python -m pytest` runs the tests. Only change the backend Dockerfile, nothing else.
+
+### Prompt  3.1 (Adding the database layer)
+Add the database layer from the plan in CLAUDE.md, with the 4 tables: sessions, participants, messages and votes. Create the tables when the backend starts, and make /api/health also check that the database connection works. No game logic yet.
+
+### Prompt 3.1a (database layer dependency choice)
+Claude asks to add the dependencies for sqlalchemy[asyncio] and asyncpg
+My answer: Yes, add them both
+
