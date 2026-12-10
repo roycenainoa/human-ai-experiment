@@ -14,12 +14,13 @@ from datetime import datetime, timezone
 
 from sqlalchemy import update
 
-from app.db import Participant, SessionLocal
+from app.db import Message, Participant, SessionLocal
 from app.db import Session as SessionRow
 
 LABELS = ("A", "B", "C")
 AI_JOIN_DELAY = (5, 30)  # seconds after session creation, random per AI
 RECONNECT_GRACE = 10  # seconds a waiting human may be without a socket before the slot is freed
+MAX_MESSAGE_LENGTH = 300  # characters, after trimming
 
 
 class Slot:
@@ -38,6 +39,7 @@ class SessionRunner:
         self.slots = slots
         self.status = "waiting"
         self.round = 0
+        self.chat_log = []  # chat events already sent, replayed to a player who reconnects
         self._tasks = set()
 
     # --- helpers ---------------------------------------------------------
@@ -66,13 +68,19 @@ class SessionRunner:
             "waiting": {"joined": self.joined_count(), "total": len(self.slots)},
         }
 
+    async def send(self, slot, payload):
+        if slot.socket is not None:
+            try:
+                await slot.socket.send_json(payload)
+            except Exception:
+                pass  # the disconnect handler cleans up
+
     async def broadcast_state(self):
         for slot in self.slots:
-            if slot.socket is not None:
-                try:
-                    await slot.socket.send_json(self.state_for(slot))
-                except Exception:
-                    pass  # the disconnect handler cleans up
+            await self.send(slot, self.state_for(slot))
+
+    async def send_error(self, slot, message):
+        await self.send(slot, {"type": "error", "message": message})
 
     async def save_slot(self, slot):
         async with SessionLocal() as db:
@@ -140,12 +148,49 @@ class SessionRunner:
             await self.save_slot(slot)
             await self.broadcast_state()
 
+    # --- chat ------------------------------------------------------------
+
+    async def handle_client_message(self, slot, msg):
+        if isinstance(msg, dict) and msg.get("type") == "chat":
+            await self.receive_chat(slot, msg.get("text"))
+        else:
+            await self.send_error(slot, "Unknown message.")
+
+    async def receive_chat(self, slot, text):
+        """Validate a chat message from a human's socket."""
+        if self.status != "chat":
+            return await self.send_error(slot, "Chat is only open while a discussion round is running.")
+        if not isinstance(text, str):
+            return await self.send_error(slot, "Message must be text.")
+        text = text.strip()
+        if not text:
+            return await self.send_error(slot, "Message is empty.")
+        if len(text) > MAX_MESSAGE_LENGTH:
+            return await self.send_error(slot, f"Message is longer than {MAX_MESSAGE_LENGTH} characters.")
+        await self.post_chat(slot, text)
+
+    async def post_chat(self, slot, text):
+        """Save a chat message and send it to all players.
+
+        Humans and AI players both go through here, so their messages look exactly alike.
+        """
+        now = datetime.now(timezone.utc)
+        async with SessionLocal() as db:
+            db.add(Message(session_id=self.id, round=self.round, participant_id=slot.id, text=text, created_at=now))
+            await db.commit()
+        event = {"type": "chat", "round": self.round, "from": slot.label, "text": text, "ts": now.isoformat()}
+        self.chat_log.append(event)
+        for other in self.slots:
+            await self.send(other, event)
+
     # --- sockets ---------------------------------------------------------
 
     async def connect(self, slot, websocket):
         slot.socket = websocket
         await self.save_slot(slot)
         await websocket.send_json(self.state_for(slot))
+        for event in self.chat_log:  # a reloaded page gets the discussion so far
+            await websocket.send_json(event)
 
     async def disconnect(self, slot, websocket):
         if slot.socket is not websocket:

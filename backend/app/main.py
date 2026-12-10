@@ -1,3 +1,4 @@
+import json
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -50,7 +51,12 @@ async def session_socket(websocket: WebSocket, session_id: int, token: str = "")
     try:
         await runner.connect(slot, websocket)
         while True:
-            await websocket.receive_text()  # client messages (chat, vote) come later
+            raw = await websocket.receive_text()
+            try:
+                msg = json.loads(raw)
+            except ValueError:
+                msg = None
+            await runner.handle_client_message(slot, msg)
     except WebSocketDisconnect:
         pass
     finally:

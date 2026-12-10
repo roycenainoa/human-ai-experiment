@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import ChatRound from './components/ChatRound.jsx'
 import WaitingRoom from './components/WaitingRoom.jsx'
 
 // sessionStorage (not localStorage): each tab is its own player, and a reload keeps the seat.
@@ -17,6 +18,9 @@ export default function App() {
   const [state, setState] = useState(null) // latest `state` message from the server
   const [error, setError] = useState(null)
   const [joining, setJoining] = useState(false)
+  const [messages, setMessages] = useState([]) // chat events: { round, from, text, ts }
+  const [chatError, setChatError] = useState(null) // the server rejected our last message
+  const wsRef = useRef(null)
 
   useEffect(() => {
     if (!seat) return
@@ -24,6 +28,8 @@ export default function App() {
     const ws = new WebSocket(
       `${protocol}://${location.host}/ws/${seat.session_id}?token=${encodeURIComponent(seat.token)}`,
     )
+    wsRef.current = ws
+    setMessages([]) // the server replays the discussion so far on every connect
     let closedByUs = false
 
     ws.onmessage = (event) => {
@@ -31,6 +37,10 @@ export default function App() {
       if (msg.type === 'state') {
         setState(msg)
         setError(null)
+      } else if (msg.type === 'chat') {
+        setMessages((prev) => [...prev, msg])
+      } else if (msg.type === 'error') {
+        setChatError(msg.message)
       }
     }
     ws.onclose = (event) => {
@@ -46,9 +56,18 @@ export default function App() {
     }
     return () => {
       closedByUs = true
+      wsRef.current = null
       ws.close()
     }
   }, [seat])
+
+  function sendChat(text) {
+    const ws = wsRef.current
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false
+    setChatError(null)
+    ws.send(JSON.stringify({ type: 'chat', text }))
+    return true
+  }
 
   async function join() {
     setJoining(true)
@@ -90,7 +109,7 @@ export default function App() {
           You are <strong>Player {state.you}</strong>.
         </p>
         <h2>Round {state.round}</h2>
-        <p>The discussion will appear here.</p>
+        <ChatRound you={state.you} messages={messages} onSend={sendChat} error={chatError} />
       </>
     )
   }
