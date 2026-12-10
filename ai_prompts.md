@@ -109,18 +109,18 @@ Run these checks as well, then I'll verify them with 1 human + 2 AI. Also flag w
 - The tally has all 3 votes.
 - Nothing shows who is AI.
 
-### Promot 7.2 (fine-tuning AI behavior)
+### Prompt 7.2 (fine-tuning AI behavior)
 In round 2, each AI should follow the round-1 leader only most of the time, about 70%, so the votes aren't always unanimous. The delay before an AI message should scale with its length, like typing time. Only change ai_agent.py.
 
-### 8.1 (styling UI, css)
+### Prompt 8.1 (styling UI, css)
 Make the round 1 counts a clear banner at the top of round 2, and make a clean results screen with the Decision Maker in large text, the round 2 vote counts, and "tie broken by random draw" when it applies. Plain CSS only, no new dependencies.
 
 I'll check the styling
 
-### 9.1 (review, started fresh session)
+### Prompt 9.1 (review, started fresh session)
 Review the codebase against REQUIREMENTS.md, DECISIONS.md and CLAUDE.md. Look for bugs, anything that reveals who is AI (blindness leaks), missing input validation, and over-engineered or unused code. One line per finding with the file, the problem and a suggested fix, flagged as must fix, should fix or fine to leave. For now, just report your findings. Don't change anything yet.
 
-### 9.2 (fixing blind leaks/found bugs)
+### Prompt 9.2 (fixing blind leaks/found bugs)
 From your review, fix these items:
 1. spawn() hides exceptions: log them so a failed task doesn't freeze the session silently.
 2. connect(): close the previous socket before replacing it.
@@ -130,5 +130,5 @@ From your review, fix these items:
 6. config.py: reject chat_seconds or vote_seconds below 5.
 Rerun all tests in Docker and tell me the result.
 
-## 10.1 (add README)
+### Prompt 10.1 (add README)
 Create a short, plain README.md: how to run it with one command and the URL, how to switch the 3 conditions in config.yml (restart needed), how to run the tests, a short design summary linking DECISIONS.md, known limitations and trade-offs, links to REQUIREMENTS.md and ai_prompts.md, and a "Time spent" placeholder noting the presentation was prepared separately.
