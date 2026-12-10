@@ -69,3 +69,23 @@ My answer: Yes, add websockets only, not the full uvicorn[standard].
 
 ### Prompt 4.2 (Label fixing, assign random labels for players)
 I made 2 runs. In the first, my first tab got label A, and my second tab got C while the waiting room showed 2 of 3 players, so B had to be the AI. In the second run, I restarted Docker and joined with one tab: it showed 1 of 3 players but my label was B, so A had to be the AI, and the AI joined a few seconds later. This is a blindness leak: if humans get the lowest free label, a human's own label reveals which label is the AI. Fix: give every player, human or AI, a random label from the remaining labels at the moment they join. Only change the label assignment, nothing else.
+
+### Prompt 5.1 (Chat round)
+Add the chat for the round phase from the plan: chat messages in both directions over the WebSocket. Messages are only accepted while a round is running, trimmed, and at most 300 characters. Humans and AI use the same message format, but don't add any AI replies yet. Save each message to the database with its round. Add a simple chat box in React with the messages and an input.
+
+Run these checks yourself, then I'll verify them with two tabs:
+- Both tabs see each other's messages live.
+- An empty or too-long message is rejected.
+- Nothing in the chat messages shows whether a player is human or AI.
+Flag any edge case these checks don't cover.
+
+### Prompt 6.1 (Tests)
+Write pytest tests only, in backend/tests/test_tally.py, for a pure function in app/tally.py that picks the Decision Maker. Don't implement it yet.
+
+Use the rules in DECISIONS.md: round 2 decides, a missing vote counts as an abstention, self-votes are allowed, and a tie is broken by a random draw among the tied players, with the result saying it was a tie. Cases: a clear winner, a 2-way tie, a 3-way tie, everyone abstains (treated as a 3-way tie), and a player voting for themselves. Make the randomness testable, for example by passing in a random generator, so tie tests are repeatable.
+
+### Prompt 6.1a
+Change one thing before implementing. Don't use the highest round number present. Pass the deciding round in explicitly (the last round from config.yml), and if that round has no votes or is missing, treat it as everyone abstaining. Add a test where round 2 is missing entirely and round 1 has votes: it must be a 3-way tie, not a round-1 win. Dont implement it yet
+
+### Prompt 6.2
+You can implement app/tally.py, so the test pass. Don't change the tests themselves. And keep it to one short function with no database or WebSocket code.
