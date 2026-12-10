@@ -19,5 +19,5 @@ Each AI player joins the waiting room after its own random delay (5–30s from s
 **Why:** if AIs joined at once, the 1-human condition would always start instantly, and a humans-needed count would reveal the condition. Either one would break the blind test.
 
 ## Disconnects
-In the waiting room, a disconnect frees the slot. Once the session has started, the slot is kept, timers keep running, and missing votes count as abstentions. The player's token is kept in `sessionStorage`, so a reload reconnects and receives the current state.
+In the waiting room, a disconnect frees the slot if the player has not reconnected within 10 seconds (so a page reload keeps the seat). Once the session has started, the slot is kept, timers keep running, and missing votes count as abstentions. The player's token is kept in `sessionStorage`, so a reload reconnects and receives the current state.
 **Why:** a timer-driven flow means one dropped player can never block the others. Using `sessionStorage` instead of `localStorage` also lets several tabs of one browser act as separate humans when testing.

@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.config import load_config
 from app.db import create_tables, engine
+from app.session import join_human, runners
 
 # Read config.yml at startup so an invalid file stops the backend right away.
 config = load_config()
@@ -29,3 +30,28 @@ async def health():
     except Exception:
         return JSONResponse(status_code=503, content={"status": "error", "database": "unreachable"})
     return {"status": "ok", "database": "ok"}
+
+
+@app.post("/api/join")
+async def join():
+    runner, slot = await join_human(config)
+    return {"session_id": runner.id, "token": slot.token, "label": slot.label}
+
+
+@app.websocket("/ws/{session_id}")
+async def session_socket(websocket: WebSocket, session_id: int, token: str = ""):
+    await websocket.accept()
+    runner = runners.get(session_id)
+    slot = runner.slot_for_token(token) if runner else None
+    if slot is None:
+        # Unknown session or a slot that was freed: the client should join again.
+        await websocket.close(code=4404)
+        return
+    try:
+        await runner.connect(slot, websocket)
+        while True:
+            await websocket.receive_text()  # client messages (chat, vote) come later
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await runner.disconnect(slot, websocket)

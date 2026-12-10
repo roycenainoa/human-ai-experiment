@@ -5,6 +5,9 @@ export default defineConfig({
   esbuild: { jsx: 'automatic' },
   // For `npm run dev` outside Docker: forward API calls to a local backend.
   server: {
-    proxy: { '/api': 'http://localhost:8000' },
+    proxy: {
+      '/api': 'http://localhost:8000',
+      '/ws': { target: 'ws://localhost:8000', ws: true },
+    },
   },
 })

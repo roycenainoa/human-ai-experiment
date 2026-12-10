@@ -32,7 +32,7 @@ Claude Code asked before adding dependencies (CLAUDE.md rule).
 ### Prompt 1.2 (.gitignore fix)
 Yes, rewrite .gitignore as UTF-8 and include docs/spec.md, node_modules/, dist/, .venv/, __pycache__/ and .env.
 
-## Prompt 2.1
+### Prompt 2.1
 Write pytest tests for loading and validating config.yml. Only tests, no implementation yet. The tests should check that the config loads the rounds, chat time, vote time and participants, and that all 3 conditions are valid: 3 humans, 2 humans plus 1 AI, and 1 human plus 2 AI. Invalid configs should be rejected: not exactly 3 participants, an unknown type (something other than human or ai), or 0 humans. The tests should fail for now since nothing is implemented yet.
 
 ### Prompt 2.1a (dependency choice)
@@ -45,10 +45,27 @@ good, add pyyaml and implement app/config.py so the tests pass, without changing
 ### Prompt 2.3 (Test adjustment for Docker)
 I ran the tests in Docker and pytest collected 0 tests. It's because the backend Dockerfile only copies app/ and not tests/. Fix it so `docker compose exec backend python -m pytest` runs the tests. Only change the backend Dockerfile, nothing else.
 
-### Prompt  3.1 (Adding the database layer)
+### Prompt 3.1 (Adding the database layer)
 Add the database layer from the plan in CLAUDE.md, with the 4 tables: sessions, participants, messages and votes. Create the tables when the backend starts, and make /api/health also check that the database connection works. No game logic yet.
 
-### Prompt 3.1a (database layer dependency choice)
+### Prompt 3.1a (Database layer dependency choice)
 Claude asks to add the dependencies for sqlalchemy[asyncio] and asyncpg
 My answer: Yes, add them both
 
+### Prompt 4.1 (join + waiting room)
+Implement joining and the waiting room from the plan: POST /api/join and the WebSocket state message. AI players join after their own random delay of 5 to 30 seconds, and the waiting room shows "joined X of 3". The session starts when all 3 slots are filled. For now, just switch the status to round 1, with no chat yet. Add a basic waiting room screen in React.
+
+I'll test it myself on the browser with the current config (2 humans + 1 AI):
+- Tab 1 joins and waits, showing joined 1/3 or 2/3 depending on when the AI arrives.
+- The AI joins after a random delay, not instantly.
+- Tab 2 joins, and once all 3 have joined, both tabs switch to round 1.
+- No message in the browser's devtools shows whether a player is human or AI.
+
+Note: rewound and re-sent 4.1 with my own test steps.
+
+### Prompt 4.1a (WebSocket dependency)
+Claude asked to add a WebSocket library for uvicorn (CLAUDE.md rule).
+My answer: Yes, add websockets only, not the full uvicorn[standard].
+
+### Prompt 4.2 (Label fixing, assign random labels for players)
+I made 2 runs. In the first, my first tab got label A, and my second tab got C while the waiting room showed 2 of 3 players, so B had to be the AI. In the second run, I restarted Docker and joined with one tab: it showed 1 of 3 players but my label was B, so A had to be the AI, and the AI joined a few seconds later. This is a blindness leak: if humans get the lowest free label, a human's own label reveals which label is the AI. Fix: give every player, human or AI, a random label from the remaining labels at the moment they join. Only change the label assignment, nothing else.

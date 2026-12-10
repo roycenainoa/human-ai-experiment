@@ -42,7 +42,7 @@ class Participant(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
-    label: Mapped[str] = mapped_column(String(1))  # A / B / C
+    label: Mapped[str | None] = mapped_column(String(1))  # A / B / C, drawn at random on join; null until then
     kind: Mapped[str] = mapped_column(String(5))  # human / ai
     token: Mapped[str | None] = mapped_column(String(36), unique=True)  # humans only, for reconnects
     connected: Mapped[bool] = mapped_column(Boolean, default=False)
