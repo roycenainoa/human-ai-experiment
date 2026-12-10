@@ -84,6 +84,7 @@ Full reasoning is in [DECISIONS.md](DECISIONS.md).
 - Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)
 - Design decisions: [DECISIONS.md](DECISIONS.md)
 - AI usage log (prompts, models, tools): [ai_prompts.md](ai_prompts.md)
+  - Built with Claude Code (Claude Opus 5.5).
 
 ## Time spent
 
