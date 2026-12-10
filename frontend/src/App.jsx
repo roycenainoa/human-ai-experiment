@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import ChatRound from './components/ChatRound.jsx'
+import Countdown from './components/Countdown.jsx'
+import Results from './components/Results.jsx'
+import VotePanel from './components/VotePanel.jsx'
 import WaitingRoom from './components/WaitingRoom.jsx'
 
 // sessionStorage (not localStorage): each tab is its own player, and a reload keeps the seat.
@@ -19,7 +22,8 @@ export default function App() {
   const [error, setError] = useState(null)
   const [joining, setJoining] = useState(false)
   const [messages, setMessages] = useState([]) // chat events: { round, from, text, ts }
-  const [chatError, setChatError] = useState(null) // the server rejected our last message
+  const [serverError, setServerError] = useState(null) // the server rejected our last chat message or vote
+  const [results, setResults] = useState(null) // final `results` message
   const wsRef = useRef(null)
 
   useEffect(() => {
@@ -35,12 +39,17 @@ export default function App() {
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data)
       if (msg.type === 'state') {
-        setState(msg)
+        setState(msg) // sent on every phase change
         setError(null)
+        setServerError(null)
       } else if (msg.type === 'chat') {
         setMessages((prev) => [...prev, msg])
+      } else if (msg.type === 'vote_ack') {
+        setState((prev) => (prev && prev.round === msg.round ? { ...prev, your_vote: msg.target } : prev))
+      } else if (msg.type === 'results') {
+        setResults(msg)
       } else if (msg.type === 'error') {
-        setChatError(msg.message)
+        setServerError(msg.message)
       }
     }
     ws.onclose = (event) => {
@@ -61,13 +70,16 @@ export default function App() {
     }
   }, [seat])
 
-  function sendChat(text) {
+  function send(payload) {
     const ws = wsRef.current
     if (!ws || ws.readyState !== WebSocket.OPEN) return false
-    setChatError(null)
-    ws.send(JSON.stringify({ type: 'chat', text }))
+    setServerError(null)
+    ws.send(JSON.stringify(payload))
     return true
   }
+
+  const sendChat = (text) => send({ type: 'chat', text })
+  const sendVote = (target) => send({ type: 'vote', target })
 
   async function join() {
     setJoining(true)
@@ -102,14 +114,33 @@ export default function App() {
     content = <p>Connecting…</p>
   } else if (state.status === 'waiting') {
     content = <WaitingRoom you={state.you} joined={state.waiting.joined} total={state.waiting.total} />
+  } else if (state.status === 'results') {
+    content = results ? <Results you={state.you} results={results} /> : <p>Counting votes…</p>
   } else {
+    const voting = state.status === 'vote'
     content = (
       <>
         <p>
           You are <strong>Player {state.you}</strong>.
         </p>
-        <h2>Round {state.round}</h2>
-        <ChatRound you={state.you} messages={messages} onSend={sendChat} error={chatError} />
+        <h2>
+          Round {state.round} of {state.rounds}: {voting ? 'vote' : 'discussion'}
+        </h2>
+        <Countdown key={`${state.status}-${state.round}`} seconds={state.seconds_left} />
+        {state.last_tally && (
+          <p>
+            Round {state.round - 1} votes:{' '}
+            {Object.entries(state.last_tally)
+              .map(([label, n]) => `Player ${label}: ${n}`)
+              .join(' · ')}
+          </p>
+        )}
+        {voting ? (
+          <VotePanel you={state.you} players={state.players} yourVote={state.your_vote} onVote={sendVote} />
+        ) : (
+          <ChatRound you={state.you} messages={messages} onSend={sendChat} />
+        )}
+        {serverError && <p style={{ color: 'crimson' }}>{serverError}</p>}
       </>
     )
   }

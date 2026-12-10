@@ -1,4 +1,7 @@
-"""Live sessions: joining, the waiting room and state broadcasts.
+"""Live sessions: joining, the waiting room, timed rounds, votes and results.
+
+Session states:
+    waiting -> chat(1) -> vote(1) -> chat(2) [round-1 counts shown] -> vote(2) -> results
 
 Live state (slots, sockets, timers) lives in memory in this one backend process.
 Every change is also written to Postgres as the record of what happened.
@@ -14,8 +17,9 @@ from datetime import datetime, timezone
 
 from sqlalchemy import update
 
-from app.db import Message, Participant, SessionLocal
+from app.db import Message, Participant, SessionLocal, Vote
 from app.db import Session as SessionRow
+from app.tally import pick_decision_maker
 
 LABELS = ("A", "B", "C")
 AI_JOIN_DELAY = (5, 30)  # seconds after session creation, random per AI
@@ -34,12 +38,18 @@ class Slot:
 
 
 class SessionRunner:
-    def __init__(self, id, slots):
+    def __init__(self, id, slots, config):
         self.id = id
         self.slots = slots
+        self.config = config  # snapshot taken when the session was created
         self.status = "waiting"
         self.round = 0
+        self.phase_ends = None  # event-loop time when the current chat/vote phase ends
         self.chat_log = []  # chat events already sent, replayed to a player who reconnects
+        self.votes = {}  # {round: {voter_label: target_label}}; a missing voter abstained
+        self.all_voted = asyncio.Event()
+        self.results = None  # the `results` event, once the session has finished
+        self.rng = random.Random()
         self._tasks = set()
 
     # --- helpers ---------------------------------------------------------
@@ -58,14 +68,33 @@ class SessionRunner:
     def slot_for_token(self, token):
         return next((s for s in self.slots if s.token is not None and s.token == token), None)
 
+    def vote_counts(self, rnd):
+        """{label: votes received} for one round. Anonymous: never says who voted for whom."""
+        counts = {label: 0 for label in LABELS}
+        for target in self.votes.get(rnd, {}).values():
+            counts[target] += 1
+        return counts
+
+    def seconds_left(self):
+        if self.phase_ends is None:
+            return None
+        return max(0.0, round(self.phase_ends - asyncio.get_running_loop().time(), 1))
+
     def state_for(self, slot):
+        in_round = self.status in ("chat", "vote")
         return {
             "type": "state",
             "status": self.status,
             "round": self.round,
+            "rounds": self.config.rounds,
             "you": slot.label,
             "players": list(LABELS),
             "waiting": {"joined": self.joined_count(), "total": len(self.slots)},
+            # Seconds rather than a clock time, so a wrong clock on the player's computer does not matter.
+            "seconds_left": self.seconds_left() if in_round else None,
+            # Round feedback (DECISIONS.md): the previous round's anonymous vote counts.
+            "last_tally": self.vote_counts(self.round - 1) if in_round and self.round > 1 else None,
+            "your_vote": self.votes.get(self.round, {}).get(slot.label) if self.status == "vote" else None,
         }
 
     async def send(self, slot, payload):
@@ -125,14 +154,66 @@ class SessionRunner:
             await self.broadcast_state()
 
     async def start(self):
-        self.status = "chat"
+        self.status = "chat"  # set right away, so a second join can never start the session twice
         self.round = 1
+        self.spawn(self.run_rounds())
+
+    # --- rounds ----------------------------------------------------------
+
+    async def save_session(self, **values):
         async with SessionLocal() as db:
-            await db.execute(
-                update(SessionRow).where(SessionRow.id == self.id).values(status=self.status, current_round=self.round)
-            )
+            await db.execute(update(SessionRow).where(SessionRow.id == self.id).values(**values))
             await db.commit()
+
+    async def enter_phase(self, status, seconds):
+        self.status = status
+        self.phase_ends = asyncio.get_running_loop().time() + seconds
+        await self.save_session(status=status, current_round=self.round)
         await self.broadcast_state()
+
+    async def run_rounds(self):
+        for rnd in range(1, self.config.rounds + 1):
+            self.round = rnd
+            await self.enter_phase("chat", self.config.chat_seconds)
+            await asyncio.sleep(self.config.chat_seconds)
+
+            self.votes[rnd] = {}
+            self.all_voted = asyncio.Event()
+            await self.enter_phase("vote", self.config.vote_seconds)
+            try:
+                await asyncio.wait_for(self.all_voted.wait(), self.config.vote_seconds)
+            except asyncio.TimeoutError:
+                pass  # players who did not vote abstained
+        await self.finish()
+
+    def everyone_voted(self):
+        # AI players do not vote yet (they abstain), so only humans are waited for.
+        # Once AI players vote, this becomes "all 3 players voted".
+        voters = [s for s in self.slots if s.kind == "human"]
+        return all(s.label in self.votes[self.round] for s in voters)
+
+    async def finish(self):
+        result = pick_decision_maker(self.votes, self.config.rounds, LABELS, self.rng)
+        self.status = "results"
+        self.phase_ends = None
+        self.results = {
+            "type": "results",
+            "decision_maker": result.decision_maker,
+            "final_tally": result.tally,
+            "tie_broken": result.tie_broken,
+            "round_tallies": [
+                {"round": rnd, "tally": self.vote_counts(rnd)} for rnd in range(1, self.config.rounds + 1)
+            ],
+        }
+        await self.save_session(
+            status=self.status,
+            decision_maker=result.decision_maker,
+            tie_broken=result.tie_broken,
+            finished_at=datetime.now(timezone.utc),
+        )
+        await self.broadcast_state()
+        for slot in self.slots:
+            await self.send(slot, self.results)
 
     async def release_if_gone(self, slot, token):
         """In the waiting room, free a human's slot if they have no socket after the grace period.
@@ -151,8 +232,11 @@ class SessionRunner:
     # --- chat ------------------------------------------------------------
 
     async def handle_client_message(self, slot, msg):
-        if isinstance(msg, dict) and msg.get("type") == "chat":
+        kind = msg.get("type") if isinstance(msg, dict) else None
+        if kind == "chat":
             await self.receive_chat(slot, msg.get("text"))
+        elif kind == "vote":
+            await self.receive_vote(slot, msg.get("target"))
         else:
             await self.send_error(slot, "Unknown message.")
 
@@ -183,6 +267,26 @@ class SessionRunner:
         for other in self.slots:
             await self.send(other, event)
 
+    # --- votes -----------------------------------------------------------
+
+    async def receive_vote(self, slot, target):
+        if self.status != "vote":
+            return await self.send_error(slot, "Voting is only open after a discussion round.")
+        if target not in LABELS:
+            return await self.send_error(slot, "Vote for Player A, B or C.")
+        rnd = self.round  # the next round may start while we wait for the database below
+        round_votes = self.votes[rnd]
+        if slot.label in round_votes:
+            return await self.send_error(slot, "You already voted this round.")
+        round_votes[slot.label] = target  # recorded before any await, so a quick second vote is refused
+        target_slot = next(s for s in self.slots if s.label == target)
+        async with SessionLocal() as db:
+            db.add(Vote(session_id=self.id, round=rnd, voter_id=slot.id, target_id=target_slot.id))
+            await db.commit()
+        await self.send(slot, {"type": "vote_ack", "round": rnd, "target": target})
+        if self.status == "vote" and self.round == rnd and self.everyone_voted():
+            self.all_voted.set()
+
     # --- sockets ---------------------------------------------------------
 
     async def connect(self, slot, websocket):
@@ -191,6 +295,8 @@ class SessionRunner:
         await websocket.send_json(self.state_for(slot))
         for event in self.chat_log:  # a reloaded page gets the discussion so far
             await websocket.send_json(event)
+        if self.results:
+            await websocket.send_json(self.results)
 
     async def disconnect(self, slot, websocket):
         if slot.socket is not websocket:
@@ -214,7 +320,7 @@ async def _create_session(config):
         participants = [Participant(session_id=row.id, kind=kind) for kind in config.participants]
         db.add_all(participants)
         await db.commit()
-        runner = SessionRunner(row.id, [Slot(p.id, p.kind) for p in participants])
+        runner = SessionRunner(row.id, [Slot(p.id, p.kind) for p in participants], config)
     runners[runner.id] = runner
     for slot in runner.slots:
         if slot.kind == "ai":

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const MAX_LENGTH = 300 // the server enforces the same limit
 
-export default function ChatRound({ you, messages, onSend, error }) {
+export default function ChatRound({ you, messages, onSend }) {
   const [draft, setDraft] = useState('')
   const listRef = useRef(null)
   const trimmed = draft.trim()
@@ -26,9 +26,14 @@ export default function ChatRound({ you, messages, onSend, error }) {
       >
         {messages.length === 0 && <p style={{ color: '#777' }}>No messages yet. Say hello!</p>}
         {messages.map((m, i) => (
-          <p key={i} style={{ margin: '0.25rem 0' }}>
-            <strong>{m.from === you ? `Player ${m.from} (you)` : `Player ${m.from}`}:</strong> {m.text}
-          </p>
+          <div key={i}>
+            {i > 0 && m.round !== messages[i - 1].round && (
+              <p style={{ color: '#777', textAlign: 'center', margin: '0.5rem 0' }}>— Round {m.round} —</p>
+            )}
+            <p style={{ margin: '0.25rem 0' }}>
+              <strong>{m.from === you ? `Player ${m.from} (you)` : `Player ${m.from}`}:</strong> {m.text}
+            </p>
+          </div>
         ))}
       </div>
       <form onSubmit={submit} style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
@@ -47,7 +52,6 @@ export default function ChatRound({ you, messages, onSend, error }) {
       <small style={{ color: '#777' }}>
         {draft.length}/{MAX_LENGTH}
       </small>
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
     </section>
   )
 }

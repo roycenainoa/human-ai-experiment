@@ -21,3 +21,11 @@ Each AI player joins the waiting room after its own random delay (5–30s from s
 ## Disconnects
 In the waiting room, a disconnect frees the slot if the player has not reconnected within 10 seconds (so a page reload keeps the seat). Once the session has started, the slot is kept, timers keep running, and missing votes count as abstentions. The player's token is kept in `sessionStorage`, so a reload reconnects and receives the current state.
 **Why:** a timer-driven flow means one dropped player can never block the others. Using `sessionStorage` instead of `localStorage` also lets several tabs of one browser act as separate humans when testing.
+
+## Player labels
+Every player, human or AI, gets a random label (A, B or C) from the ones still free at the moment they join.
+**Why:** if the AI's label were fixed and humans took the lowest free label, a human's own label could reveal which one is the AI. Labels in join order would make Player A always human, since a session only starts when a human joins.
+
+## Voting
+Every player votes once per round, for any of the 3 players, including themselves. A vote is final and can't be changed. A missing vote counts as an abstention. The deciding round comes from `config.yml` (the last round); if nobody votes in it, it's a 3-way tie.
+**Why:** the spec says to vote for "one of the 3 participants", which includes yourself. One final vote per round keeps the data clean and the rules simple.

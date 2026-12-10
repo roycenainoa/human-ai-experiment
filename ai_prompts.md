@@ -89,3 +89,14 @@ Change one thing before implementing. Don't use the highest round number present
 
 ### Prompt 6.2
 You can implement app/tally.py, so the test pass. Don't change the tests themselves. And keep it to one short function with no database or WebSocket code.
+
+### Prompt 6.3
+Build FR-06, FR-07 and FR-09 following REQUIREMENTS.md, DECISIONS.md and the session states in CLAUDE.md. Use pick_decision_maker from tally.py, with the deciding round from config.yml. AI players won't vote yet, so they abstain. Only a basic UI is needed: a countdown, vote buttons and a plain result line. We'll polish it in WP8.
+
+Run these checks, then I'll verify them with 2 tabs:
+- The countdown runs, and the vote buttons appear after the chat.
+- A second vote in the same round is rejected.
+- Round 2 starts with the round 1 vote counts shown.
+- The result appears in both tabs, matches the votes, and is saved in the database.
+- No message shows whether a player is human or AI.
+Flag edge cases I miss here
