@@ -13,6 +13,7 @@ def count_votes(round_votes: dict[str, str], players: Sequence[str]) -> dict[str
     """{label: votes received} for one round's {voter: target}, 0 for players with no votes."""
     tally = {label: 0 for label in players}
     for target in round_votes.values():
+         # Votes are validated when they arrive; this only keeps the count safe if a bad label got through.
         if target in tally:
             tally[target] += 1
     return tally
@@ -35,7 +36,7 @@ def pick_decision_maker(
     Self-votes count. A tie, including everyone abstaining, is broken by rng.choice among the tied players.
     """
     tally = count_votes(votes_by_round.get(deciding_round, {}), players)
-    top = leaders(tally)
-    if len(top) == 1:
-        return TallyResult(top[0], tally, False)
-    return TallyResult(rng.choice(top), tally, True)
+    tied = leaders(tally)
+    if len(tied) == 1:
+        return TallyResult(tied[0], tally, False)
+    return TallyResult(rng.choice(tied), tally, True)
