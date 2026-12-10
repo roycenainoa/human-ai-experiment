@@ -129,3 +129,6 @@ From your review, fix these items:
 5. Leader logic is written twice in ai_agent.py: keep one.
 6. config.py: reject chat_seconds or vote_seconds below 5.
 Rerun all tests in Docker and tell me the result.
+
+## 10.1 (add README)
+Create a short, plain README.md: how to run it with one command and the URL, how to switch the 3 conditions in config.yml (restart needed), how to run the tests, a short design summary linking DECISIONS.md, known limitations and trade-offs, links to REQUIREMENTS.md and ai_prompts.md, and a "Time spent" placeholder noting the presentation was prepared separately.
