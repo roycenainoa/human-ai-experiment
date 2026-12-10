@@ -10,6 +10,8 @@ import asyncio
 import random
 import re
 
+from app.tally import leaders
+
 MESSAGES_PER_ROUND = (2, 3)
 CHAT_WINDOW = (0.05, 0.6)  # it starts typing between 5% and 60% of the chat time (3–36 s of 60 s)
 TYPING_SPEED = (3, 5)  # characters per second, a casual typist
@@ -119,8 +121,8 @@ class AIPlayer:
         """Choose a message, "type" it, then post it.
 
         Typing starts now, or once this player's previous message is out, and takes time in
-        proportion to the message's length. `pick()` returns None when its pool is used up,
-        and then nothing is posted rather than repeating a line.
+        proportion to the message's length. Nothing is posted if `pick()` returns None (its
+        pool is used up) or if someone else said the same line while this player was typing.
         """
         async with self.speaking:
             text = pick()
@@ -131,10 +133,10 @@ class AIPlayer:
             await asyncio.sleep(max(0.0, start + self.typing_time(text) - loop.time()))
             if not self.still_in("chat", rnd):
                 return
-            if text not in self.unused([text]):  # someone said it while we were typing
-                text = pick()
-                if not text:
-                    return
+            if not self.unused([text]):
+                # Someone said it while we were typing. Drop it: posting another line at once
+                # would be a reply no person could type that fast.
+                return
             self.last_post = loop.time()
             await self.runner.post_chat(self.slot, text)
 
@@ -185,20 +187,20 @@ class AIPlayer:
 
     # --- voting ----------------------------------------------------------
 
+    def previous_leaders(self, rnd):
+        """The labels with the most votes in the round before `rnd` (more than one if tied)."""
+        return leaders(self.runner.vote_counts(rnd - 1))
+
     def previous_leader(self, rnd):
-        """The label with the most votes in the round before `rnd`, or None if it was a tie."""
-        counts = self.runner.vote_counts(rnd - 1)
-        top = max(counts.values())
-        leaders = [label for label, n in counts.items() if n == top]
-        return leaders[0] if len(leaders) == 1 else None
+        """The single leader of the round before `rnd`, or None if it was a tie."""
+        top = self.previous_leaders(rnd)
+        return top[0] if len(top) == 1 else None
 
     def choose_vote(self, rnd):
         if rnd == 1:
             others = [s.label for s in self.runner.slots if s.label != self.label]
             return self.rng.choice(others)
-        counts = self.runner.vote_counts(rnd - 1)
-        top = max(counts.values())
-        leader = self.rng.choice([label for label, n in counts.items() if n == top])  # random if tied
+        leader = self.rng.choice(self.previous_leaders(rnd))  # random if tied
         if self.rng.random() < FOLLOW_LEADER_CHANCE:
             return leader
         # Otherwise someone else: not the leader, and not itself (as in round 1) unless no one is left.

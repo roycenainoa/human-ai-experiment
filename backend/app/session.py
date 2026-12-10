@@ -10,6 +10,7 @@ Blind condition: state sent to clients never includes a slot's kind (human/ai)
 or how many humans a session needs.
 """
 import asyncio
+import logging
 import random
 import uuid
 from dataclasses import asdict
@@ -20,7 +21,9 @@ from sqlalchemy import update
 from app.ai_agent import AIPlayer
 from app.db import Message, Participant, SessionLocal, Vote
 from app.db import Session as SessionRow
-from app.tally import pick_decision_maker
+from app.tally import count_votes, pick_decision_maker
+
+log = logging.getLogger(__name__)
 
 LABELS = ("A", "B", "C")
 AI_JOIN_DELAY = (5, 30)  # seconds after session creation, random per AI
@@ -59,7 +62,12 @@ class SessionRunner:
     def spawn(self, coro):
         task = asyncio.create_task(coro)
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        task.add_done_callback(self._task_done)
+
+    def _task_done(self, task):
+        self._tasks.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            log.error("Session %s: background task failed", self.id, exc_info=task.exception())
 
     def joined_count(self):
         return sum(s.joined_at is not None for s in self.slots)
@@ -72,10 +80,7 @@ class SessionRunner:
 
     def vote_counts(self, rnd):
         """{label: votes received} for one round. Anonymous: never says who voted for whom."""
-        counts = {label: 0 for label in LABELS}
-        for target in self.votes.get(rnd, {}).values():
-            counts[target] += 1
-        return counts
+        return count_votes(self.votes.get(rnd, {}), LABELS)
 
     def seconds_left(self):
         if self.phase_ends is None:
@@ -295,7 +300,14 @@ class SessionRunner:
     # --- sockets ---------------------------------------------------------
 
     async def connect(self, slot, websocket):
-        slot.socket = websocket
+        old = slot.socket
+        slot.socket = websocket  # set first, so the old socket's disconnect() leaves this one alone
+        if old is not None:
+            # Same seat opened again (reload or duplicated tab): only the newest socket may act for it.
+            try:
+                await old.close()
+            except Exception:
+                pass  # already closed
         await self.save_slot(slot)
         await websocket.send_json(self.state_for(slot))
         for event in self.chat_log:  # a reloaded page gets the discussion so far

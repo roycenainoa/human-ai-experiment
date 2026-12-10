@@ -3,7 +3,7 @@
 A 3-participant human-AI group decision experiment: players chat in 2 timed rounds, vote after each one, and elect a Decision Maker.
 - Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)
 - Design decisions: [DECISIONS.md](DECISIONS.md)
-- Original spec: [docs/spec.md](docs/spec.md)
+- Original spec: docs/spec.md (gitignored)
 
 ## Stack
 - Backend: Python, FastAPI (REST + WebSocket), SQLAlchemy async + asyncpg
@@ -27,12 +27,14 @@ backend/
   app/session.py          SessionRunner: state machine + timers (one asyncio task per session)
   app/ai_agent.py         rule-based AI player (join, chat, vote)
   app/tally.py            vote counting + tie-break (pure, unit-tested)
-  tests/test_tally.py
+  tests/test_config.py, tests/test_tally.py
 frontend/
   Dockerfile              multi-stage: vite build -> nginx (proxies /api and /ws to backend)
   nginx.conf, package.json, vite.config.js, index.html
   src/main.jsx, App.jsx   join, open WS, render by status
-  src/components/         WaitingRoom.jsx, ChatRound.jsx, VotePanel.jsx, Results.jsx
+  src/styles.css          styles for the round-1 banner and results screen
+  src/components/         WaitingRoom.jsx, ChatRound.jsx, Countdown.jsx, VotePanel.jsx,
+                          RoundFeedback.jsx, Results.jsx
 ```
 
 ## Rules

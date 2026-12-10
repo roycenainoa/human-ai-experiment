@@ -150,3 +150,19 @@ def test_tie_break_can_pick_every_tied_player():
     winners = {pick(votes, random.Random(seed)).decision_maker for seed in range(50)}
 
     assert winners == {"A", "B"}
+
+
+# --- shared helpers --------------------------------------------------------
+
+
+def test_count_votes_gives_zero_to_players_without_votes():
+    from app.tally import count_votes
+
+    assert count_votes({"A": "B", "B": "B"}, PLAYERS) == {"A": 0, "B": 2, "C": 0}
+
+
+def test_leaders_lists_every_tied_player():
+    from app.tally import leaders
+
+    assert leaders({"A": 1, "B": 1, "C": 0}) == ["A", "B"]
+    assert leaders({"A": 0, "B": 2, "C": 1}) == ["B"]

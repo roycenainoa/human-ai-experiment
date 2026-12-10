@@ -81,3 +81,16 @@ def test_rejects_unknown_participant_type(tmp_path):
 def test_rejects_zero_humans(tmp_path):
     with pytest.raises(config_error()):
         load(tmp_path, ["ai", "ai", "ai"])
+
+
+@pytest.mark.parametrize("field", ["chat_seconds", "vote_seconds"])
+def test_rejects_phase_shorter_than_5_seconds(tmp_path, field):
+    with pytest.raises(config_error()):
+        load(tmp_path, ["human", "human", "ai"], **{field: 4})
+
+
+@pytest.mark.parametrize("field", ["chat_seconds", "vote_seconds"])
+def test_accepts_phase_of_5_seconds(tmp_path, field):
+    config = load(tmp_path, ["human", "human", "ai"], **{field: 5})
+
+    assert getattr(config, field) == 5

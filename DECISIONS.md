@@ -11,8 +11,8 @@ Round 2 starts with the anonymous round-1 vote counts (e.g. A: 2, B: 1, C: 0). I
 **Why:** it gives round 2 something to react to, so the second round adds something, without exposing individual votes.
 
 ## AI behavior
-A rule-based agent with no LLM. Each round it posts 2–3 short, casual messages from template pools, at random delays of 5–45s, and sometimes answers when its label is mentioned. It votes after a 2–8s "thinking" delay: in round 1 for a random other player, in round 2 for the round-1 leader (random if tied).
-**Why:** it needs no API key or network, so one-command Docker always works. The human-like timing helps keep the condition blind. `backend/app/ai_agent.py` is the one place to swap in an LLM later.
+A rule-based agent with no LLM. Each round it posts 2–3 short, casual messages from template pools. It starts typing at a random point in the first 60% of the chat, and each message takes a short pause plus typing time for its length (3–5 characters per second). It sometimes answers when its label is mentioned. It votes after a 2–8s "thinking" delay: in round 1 for a random other player; in round 2 for the round-1 leader 70% of the time (random leader if tied), otherwise for the player who is neither the leader nor itself.
+**Why:** it needs no API key or network, so one-command Docker always works. Typing-time delays and not always following the leader keep its timing and votes from standing out, which helps keep the condition blind. `backend/app/ai_agent.py` is the one place to swap in an LLM later.
 
 ## AI join delay
 Each AI player joins the waiting room after its own random delay (5–30s from session creation). The waiting room shows only "joined X of 3 players", never how many humans are needed.

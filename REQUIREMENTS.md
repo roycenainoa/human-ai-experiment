@@ -1,6 +1,6 @@
 # Requirements
 
-Source: [docs/spec.md](docs/spec.md)
+Source: docs/spec.md (gitignored)
 
 ## Functional
 
