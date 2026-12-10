@@ -111,3 +111,8 @@ Run these checks as well, then I'll verify them with 1 human + 2 AI. Also flag w
 
 ### Promot 7.2 (fine-tuning AI behavior)
 In round 2, each AI should follow the round-1 leader only most of the time, about 70%, so the votes aren't always unanimous. The delay before an AI message should scale with its length, like typing time. Only change ai_agent.py.
+
+### 8.1 (styling UI, css)
+Make the round 1 counts a clear banner at the top of round 2, and make a clean results screen with the Decision Maker in large text, the round 2 vote counts, and "tie broken by random draw" when it applies. Plain CSS only, no new dependencies.
+
+I'll check the styling

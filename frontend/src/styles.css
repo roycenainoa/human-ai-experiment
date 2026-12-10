@@ -1,0 +1,148 @@
+/* Plain CSS, loaded once in main.jsx. Only the round-feedback banner and the results screen for now. */
+
+:root {
+  --ink: #1d2433;
+  --muted: #5b6478;
+  --line: #d9dee8;
+  --accent: #2f5bd3;
+  --accent-soft: #eaf0ff;
+  --bar: #c7d4f7;
+}
+
+/* --- Round feedback banner (top of round 2) ------------------------------ */
+
+.feedback-banner {
+  margin: 0 0 1.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--accent);
+  border-left-width: 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.feedback-banner__title {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.feedback-banner__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-banner__count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.feedback-banner__count strong {
+  font-size: 1.15rem;
+}
+
+/* --- Results screen -------------------------------------------------------- */
+
+.results {
+  margin-top: 1rem;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.results__label {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.results__winner {
+  margin: 0.25rem 0 0.5rem;
+  font-size: clamp(2.5rem, 9vw, 4rem);
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+.results__you {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.results__tie {
+  display: inline-block;
+  margin: 0.25rem 0 0;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: #fff4d6;
+  color: #6b4e00;
+  font-size: 0.9rem;
+}
+
+.results__votes {
+  margin: 1.75rem auto 0;
+  max-width: 22rem;
+  text-align: left;
+}
+
+.results__votes h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.vote-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 2rem;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0;
+  white-space: nowrap;
+}
+
+.vote-row__bar {
+  display: block;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: #f0f2f6;
+  overflow: hidden;
+}
+
+.vote-row__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bar);
+}
+
+.vote-row--winner .vote-row__fill {
+  background: var(--accent);
+}
+
+.vote-row__count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

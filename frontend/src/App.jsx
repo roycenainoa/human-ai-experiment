@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ChatRound from './components/ChatRound.jsx'
 import Countdown from './components/Countdown.jsx'
 import Results from './components/Results.jsx'
+import RoundFeedback from './components/RoundFeedback.jsx'
 import VotePanel from './components/VotePanel.jsx'
 import WaitingRoom from './components/WaitingRoom.jsx'
 
@@ -120,6 +121,7 @@ export default function App() {
     const voting = state.status === 'vote'
     content = (
       <>
+        {state.last_tally && <RoundFeedback round={state.round - 1} tally={state.last_tally} />}
         <p>
           You are <strong>Player {state.you}</strong>.
         </p>
@@ -127,14 +129,6 @@ export default function App() {
           Round {state.round} of {state.rounds}: {voting ? 'vote' : 'discussion'}
         </h2>
         <Countdown key={`${state.status}-${state.round}`} seconds={state.seconds_left} />
-        {state.last_tally && (
-          <p>
-            Round {state.round - 1} votes:{' '}
-            {Object.entries(state.last_tally)
-              .map(([label, n]) => `Player ${label}: ${n}`)
-              .join(' · ')}
-          </p>
-        )}
         {voting ? (
           <VotePanel you={state.you} players={state.players} yourVote={state.your_vote} onVote={sendVote} />
         ) : (
