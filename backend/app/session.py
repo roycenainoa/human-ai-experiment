@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import update
 
+from app.ai_agent import AIPlayer
 from app.db import Message, Participant, SessionLocal, Vote
 from app.db import Session as SessionRow
 from app.tally import pick_decision_maker
@@ -51,6 +52,7 @@ class SessionRunner:
         self.results = None  # the `results` event, once the session has finished
         self.rng = random.Random()
         self._tasks = set()
+        self.agents = [AIPlayer(self, s) for s in slots if s.kind == "ai"]
 
     # --- helpers ---------------------------------------------------------
 
@@ -175,11 +177,15 @@ class SessionRunner:
         for rnd in range(1, self.config.rounds + 1):
             self.round = rnd
             await self.enter_phase("chat", self.config.chat_seconds)
+            for agent in self.agents:
+                self.spawn(agent.chat_round(rnd, self.config.chat_seconds))
             await asyncio.sleep(self.config.chat_seconds)
 
             self.votes[rnd] = {}
             self.all_voted = asyncio.Event()
             await self.enter_phase("vote", self.config.vote_seconds)
+            for agent in self.agents:
+                self.spawn(agent.vote(rnd, self.config.vote_seconds))
             try:
                 await asyncio.wait_for(self.all_voted.wait(), self.config.vote_seconds)
             except asyncio.TimeoutError:
@@ -187,10 +193,7 @@ class SessionRunner:
         await self.finish()
 
     def everyone_voted(self):
-        # AI players do not vote yet (they abstain), so only humans are waited for.
-        # Once AI players vote, this becomes "all 3 players voted".
-        voters = [s for s in self.slots if s.kind == "human"]
-        return all(s.label in self.votes[self.round] for s in voters)
+        return all(s.label in self.votes[self.round] for s in self.slots)
 
     async def finish(self):
         result = pick_decision_maker(self.votes, self.config.rounds, LABELS, self.rng)
@@ -266,6 +269,8 @@ class SessionRunner:
         self.chat_log.append(event)
         for other in self.slots:
             await self.send(other, event)
+        for agent in self.agents:
+            agent.on_chat(event)
 
     # --- votes -----------------------------------------------------------
 

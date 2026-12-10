@@ -79,18 +79,18 @@ Run these checks yourself, then I'll verify them with two tabs:
 - Nothing in the chat messages shows whether a player is human or AI.
 Flag any edge case these checks don't cover.
 
-### Prompt 6.1 (Tests)
+### Prompt 6.1 (tally tests, tests first)
 Write pytest tests only, in backend/tests/test_tally.py, for a pure function in app/tally.py that picks the Decision Maker. Don't implement it yet.
 
 Use the rules in DECISIONS.md: round 2 decides, a missing vote counts as an abstention, self-votes are allowed, and a tie is broken by a random draw among the tied players, with the result saying it was a tie. Cases: a clear winner, a 2-way tie, a 3-way tie, everyone abstains (treated as a 3-way tie), and a player voting for themselves. Make the randomness testable, for example by passing in a random generator, so tie tests are repeatable.
 
-### Prompt 6.1a
+### Prompt 6.1a (correction: deciding round passed explicitly)
 Change one thing before implementing. Don't use the highest round number present. Pass the deciding round in explicitly (the last round from config.yml), and if that round has no votes or is missing, treat it as everyone abstaining. Add a test where round 2 is missing entirely and round 1 has votes: it must be a 3-way tie, not a round-1 win. Dont implement it yet
 
-### Prompt 6.2
+### Prompt 6.2 (tally implementation)
 You can implement app/tally.py, so the test pass. Don't change the tests themselves. And keep it to one short function with no database or WebSocket code.
 
-### Prompt 6.3
+### Prompt 6.3 (timed rounds, voting, results)
 Build FR-06, FR-07 and FR-09 following REQUIREMENTS.md, DECISIONS.md and the session states in CLAUDE.md. Use pick_decision_maker from tally.py, with the deciding round from config.yml. AI players won't vote yet, so they abstain. Only a basic UI is needed: a countdown, vote buttons and a plain result line. We'll polish it in WP8.
 
 Run these checks, then I'll verify them with 2 tabs:
@@ -100,3 +100,14 @@ Run these checks, then I'll verify them with 2 tabs:
 - The result appears in both tabs, matches the votes, and is saved in the database.
 - No message shows whether a player is human or AI.
 Flag edge cases I miss here
+
+### Prompt 7.1 (rule-based AI player)
+Implement the rule-based AI player in ai_agent.py, following "AI behavior" in DECISIONS.md. No LLM, it must work offline. Chat: 2 to 3 short, casual messages per round from templates, at random delays, sometimes reacting when its label is mentioned. Voting: after its own random delay inside the vote phase; round 1 a random other player, round 2 the round 1 leader. AI messages go through the same post_chat path, so they look identical to human messages and nothing in DevTools marks them as AI.
+Run these checks as well, then I'll verify them with 1 human + 2 AI. Also flag what i miss here:
+- The AI players chat at varied times.
+- The vote doesn't end the instant I click.
+- The tally has all 3 votes.
+- Nothing shows who is AI.
+
+### Promot 7.2 (fine-tuning AI behavior)
+In round 2, each AI should follow the round-1 leader only most of the time, about 70%, so the votes aren't always unanimous. The delay before an AI message should scale with its length, like typing time. Only change ai_agent.py.
